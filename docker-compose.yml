@@ -1,0 +1,36 @@
+# OpenForge-CADD — lightweight laptop infrastructure.
+# ONLY stateful backing services run in Docker. The API, Celery workers, and the
+# Vite dev server run natively inside their Micromamba / Node environments for
+# zero image bloat and instant hot-reload.
+services:
+  postgres:
+    image: postgres:16
+    container_name: openforge-postgres
+    environment:
+      POSTGRES_USER: openforge
+      POSTGRES_PASSWORD: openforge
+      POSTGRES_DB: openforge
+    ports:
+      - "5432:5432"
+    volumes:
+      - openforge-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openforge -d openforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: openforge-redis
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  openforge-pgdata:

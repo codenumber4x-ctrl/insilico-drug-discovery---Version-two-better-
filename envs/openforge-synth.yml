@@ -1,0 +1,14 @@
+# OpenForge-CADD :: Retrosynthesis environment (isolated)
+# License posture: aizynthfinder (MIT).
+# Split into its own env because aizynthfinder pins rdkit / tensorflow / numpy
+# ranges that routinely clash with admet-ai + chemprop in openforge-chem.
+# Public stock/policy model data is fetched via `make download-aizynth-data`.
+name: openforge-synth
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - rdkit=2024.*             # BSD-3-Clause
+  - pip:
+      - aizynthfinder>=4.0    # MCTS retrosynthesis (MIT)

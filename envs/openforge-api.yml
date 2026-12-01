@@ -1,0 +1,31 @@
+# OpenForge-CADD :: API + orchestration environment
+# License posture: all core deps MIT / BSD / Apache-2.0.
+# RDKit here is used ONLY for lightweight SMILES standardization + 2D SVG.
+name: openforge-api
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  # --- web / API stack ---
+  - fastapi=0.115.*
+  - uvicorn-standard=0.32.*
+  - pydantic=2.*
+  - pydantic-settings=2.*
+  - sqlalchemy=2.*
+  - alembic=1.*
+  - psycopg=3.*          # psycopg3 (LGPL)
+  - httpx=0.27.*
+  - websockets=13.*
+  - python-multipart
+  # --- task queue ---
+  - celery=5.*
+  - redis-py=5.*
+  # --- cheminformatics (lightweight only) ---
+  - rdkit=2024.*         # BSD-3-Clause
+  # --- data connectors ---
+  - requests
+  - tenacity             # retry/backoff for API clients
+  - pip:
+      - rcsb-api                     # RCSB PDB search/fetch (BSD)
+      - chembl_webresource_client    # ChEMBL client (MIT)

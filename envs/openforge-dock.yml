@@ -1,0 +1,25 @@
+# OpenForge-CADD :: Receptor prep + docking + interaction fingerprints
+# License posture: pdbfixer (MIT), openmm (LGPL), vina (Apache-2.0),
+# meeko (LGPL-2.1), prolif (Apache-2.0), MDAnalysis (LGPL), p2rank (MIT, tarball).
+# NOTE: P2Rank itself is NOT a conda package — it is a Java release tarball
+# fetched by `make download-p2rank`; openjdk=17 here runs its CLI.
+name: openforge-dock
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  # --- physics / prep ---
+  - pdbfixer=1.9              # MIT
+  - openmm=8.*               # LGPL-3.0-or-later (CPU mode on laptop)
+  - rdkit=2024.*             # BSD-3-Clause
+  # --- docking ---
+  - vina=1.2.*               # AutoDock Vina 1.2 (Apache-2.0), conda-forge build
+  - numpy<2                  # vina/meeko stacks are happiest on numpy 1.x
+  # --- interaction analysis ---
+  - mdanalysis=2.*           # LGPL
+  # --- P2Rank runtime ---
+  - openjdk=17               # isolated strictly for P2Rank CLI
+  - pip:
+      - meeko>=0.6,<0.7       # LGPL-2.1 (receptor/ligand pdbqt prep)
+      - prolif>=2.0           # Apache-2.0 (residue interaction fingerprints)

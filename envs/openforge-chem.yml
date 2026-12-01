@@ -1,0 +1,17 @@
+# OpenForge-CADD :: QSAR + ADMET environment
+# License posture: rdkit (BSD), chemprop v2 (MIT), admet-ai (MIT).
+# CONFLICT GUARDRAIL: admet-ai + chemprop both pin torch/rdkit/numpy ranges.
+# Solve this env FIRST in isolation. If micromamba reports ANY pin clash,
+# do NOT force --no-deps: split admet-ai into its own `openforge-admet` env.
+# aizynthfinder is ALREADY split out into openforge-synth.yml for this reason.
+name: openforge-chem
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - rdkit=2024.*             # BSD-3-Clause
+  - numpy<2
+  - pip:
+      - chemprop>=2.0,<3     # D-MPNN QSAR (MIT)
+      - admet-ai             # ~40+ TDC ADMET endpoints (MIT)
