@@ -117,4 +117,14 @@ test-frontend: ## Frontend typecheck + build smoke
 	cd frontend && npm install && npm run build
 
 benchmark-abl1: ## Single-laptop E2E: ABL1/1IEP Imatinib redock + ProLIF + ADMET-AI
+	OPENFORGE_RUN_BENCHMARK=1 \
+	OPENFORGE_MICROMAMBA_BIN="$(MAMBA)" \
+	OPENFORGE_MAMBA_ROOT_PREFIX="$(MAMBA_ROOT_PREFIX)" \
+	OPENFORGE_P2RANK_HOME="$(THIRD_PARTY)/p2rank_$(P2RANK_VERSION)" \
+	OPENFORGE_AIZYNTH_DATA="$(CURDIR)/aizynth_data" \
 	$(RUN) openforge-api python -m pytest tests/benchmark_abl1 -v -s
+
+.PHONY: test-network
+test-network: ## Run network-gated connector/resolution integration tests
+	OPENFORGE_RUN_NETWORK_TESTS=1 \
+	$(RUN) openforge-api python -m pytest tests/integration -v
