@@ -11,5 +11,12 @@ dependencies:
   - pip
   - rdkit=2024.*             # BSD-3-Clause
   - pip:
-      - aizynthfinder>=4.0    # MCTS retrosynthesis (MIT)
-      - pydantic>=2           # worker ToolResult contract
+      - aizynthfinder>=4.0,<5   # MCTS retrosynthesis (MIT)
+      - pydantic>=2             # worker ToolResult contract
+      # --- resolve aizynthfinder's numpy/pyarrow/dask deadlock (keep numpy<2) ---
+      # aizynthfinder needs numpy<2, but newest dask pulls pyarrow>=16 (numpy>=2).
+      # Pin numpy<2 + pyarrow 15 + dask<2024.8 so the stack is internally consistent.
+      - "numpy<2"
+      - "pyarrow==15.0.2"
+      - "dask<2024.8"
+      - "dask-expr<1.2"

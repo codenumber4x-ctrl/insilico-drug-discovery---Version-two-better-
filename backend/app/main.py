@@ -11,7 +11,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import jobs, molecules, pipelines, projects, targets, tools
+from app.routers import jobs, molecules, pipelines, projects, targets, tools, triage
 from app.services.chem_lite import rdkit_available
 from app.services.ws_manager import ws_manager
 
@@ -37,7 +37,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (projects, targets, molecules, tools, pipelines, jobs):
+for r in (projects, targets, molecules, tools, pipelines, jobs, triage):
     app.include_router(r.router)
 
 

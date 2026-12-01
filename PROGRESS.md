@@ -153,5 +153,13 @@ cd frontend && npm install && npm run build
 - Docker daemon unavailable in the build sandbox → `make infra-up` (Postgres)
   untested here; ORM verified on SQLite. Works on a real laptop with Docker.
 - `pdbfixer` needs `setuptools<81` (pkg_resources) — pinned in dock yml.
-- Worker envs need `pydantic` for the ToolResult contract (pinned in dock yml;
-  add to chem/synth ymls when solving them).
+- Worker envs need `pydantic` for the ToolResult contract (pinned in all ymls).
+- RDKit drift: chem env pip pulled rdkit 2026 over the conda-2024 pin (works).
+- Meeko/ProLIF choke on PDBFixer's C-terminal OXT atoms → adapters strip OXT.
+- **AiZynthFinder data**: `download_public_data` pulls from zenodo.org, which is
+  blocked/500s through this sandbox's proxy — `aizynth_data/` has only the
+  expansion model + templates, not config.yml/stock/ringbreaker. Retrosynthesis
+  runs once `make download-aizynth-data` completes on a zenodo-accessible
+  network. Adapter + env are code-complete; the ABL1 benchmark does not need it.
+- synth env dependency deadlock (aizynthfinder numpy<2 vs dask→pyarrow≥16→numpy≥2)
+  resolved by pinning numpy<2 + pyarrow==15.0.2 + dask<2024.8 (in the yml).
