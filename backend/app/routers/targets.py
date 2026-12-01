@@ -20,7 +20,9 @@ from app.schemas.resources import (
     TargetCreate,
     TargetOut,
 )
+from app.db.models import AssayRecord
 from app.services.artifact_store import artifact_store
+from app.services.bioactivity import BioactivityIngestService
 from app.services.target_resolver import TargetResolveService
 
 router = APIRouter(prefix="/projects/{project_id}/targets", tags=["targets"])
@@ -137,3 +139,53 @@ def get_coordinates(
         db.commit()
 
     return Response(artifact_store.read_bytes(key), media_type="chemical/x-pdb")
+
+
+@router.post("/{target_id}/bioactivities")
+def ingest_bioactivities(
+    project_id: str,
+    target_id: str,
+    use_chembl: bool = Query(True),
+    use_bindingdb: bool = Query(True),
+    limit_per_source: int = Query(300, ge=1, le=2000),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Ingest ChEMBL + BindingDB actives for this target (molecules + assays)."""
+    target = db.get(Target, target_id)
+    if target is None or target.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Target not found")
+    try:
+        return BioactivityIngestService(db).ingest(
+            target,
+            use_chembl=use_chembl,
+            use_bindingdb=use_bindingdb,
+            limit_per_source=limit_per_source,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Ingestion failed: {exc}") from exc
+
+
+@router.get("/{target_id}/bioactivities")
+def list_bioactivities(
+    project_id: str, target_id: str, limit: int = Query(500, le=5000),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    target = db.get(Target, target_id)
+    if target is None or target.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Target not found")
+    rows = db.scalars(
+        select(AssayRecord).where(AssayRecord.target_id == target_id).limit(limit)
+    )
+    return [
+        {
+            "id": r.id,
+            "molecule_id": r.molecule_id,
+            "standard_type": r.standard_type,
+            "standard_value": r.standard_value,
+            "standard_units": r.standard_units,
+            "pchembl_value": r.pchembl_value,
+            "relation": r.relation,
+            "source": r.source,
+        }
+        for r in rows
+    ]

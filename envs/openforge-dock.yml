@@ -11,6 +11,7 @@ dependencies:
   - pip
   # --- physics / prep ---
   - pdbfixer=1.9              # MIT
+  - setuptools<81            # pdbfixer imports pkg_resources (removed in setuptools 81+)
   - openmm=8.*               # LGPL-3.0-or-later (CPU mode on laptop)
   - rdkit=2024.*             # BSD-3-Clause
   # --- docking ---
@@ -20,6 +21,8 @@ dependencies:
   - mdanalysis=2.*           # LGPL
   # --- P2Rank runtime ---
   - openjdk=17               # isolated strictly for P2Rank CLI
+  # --- worker contract (ToolResult / typed adapter I/O) ---
+  - pydantic=2.*
   - pip:
       - meeko>=0.6,<0.7       # LGPL-2.1 (receptor/ligand pdbqt prep)
       - prolif>=2.0           # Apache-2.0 (residue interaction fingerprints)
