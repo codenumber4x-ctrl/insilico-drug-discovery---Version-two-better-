@@ -6,11 +6,13 @@ their structures/pockets; the `resolve` endpoint is the hook connectors fill.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Project, Structure, Target
+from app.connectors import rcsb_pdb
+from app.db.models import Project, Structure, StructureSource, Target
 from app.db.session import get_db
 from app.schemas.resources import (
     PocketOut,
@@ -18,6 +20,8 @@ from app.schemas.resources import (
     TargetCreate,
     TargetOut,
 )
+from app.services.artifact_store import artifact_store
+from app.services.target_resolver import TargetResolveService
 
 router = APIRouter(prefix="/projects/{project_id}/targets", tags=["targets"])
 
@@ -31,14 +35,34 @@ def _require_project(db: Session, project_id: str) -> Project:
 
 @router.post("", response_model=TargetOut, status_code=status.HTTP_201_CREATED)
 def create_target(
-    project_id: str, payload: TargetCreate, db: Session = Depends(get_db)
+    project_id: str,
+    payload: TargetCreate,
+    resolve: bool = Query(True, description="Run connectors to populate the target."),
+    db: Session = Depends(get_db),
 ) -> Target:
+    """Create a target. With ``resolve=true`` (default), connectors populate
+    sequence/annotations/structures (UniProt + Open Targets + RCSB + AlphaFold).
+    """
     _require_project(db, project_id)
     if not any([payload.gene_symbol, payload.uniprot_id, payload.pdb_id]):
         raise HTTPException(
             status_code=422,
             detail="Provide at least one of gene_symbol, uniprot_id, pdb_id.",
         )
+
+    if resolve:
+        try:
+            return TargetResolveService(db).resolve(
+                project_id,
+                gene_symbol=payload.gene_symbol,
+                uniprot_id=payload.uniprot_id,
+                pdb_id=payload.pdb_id,
+            )
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(
+                status_code=502, detail=f"Target resolution failed: {exc}"
+            ) from exc
+
     target = Target(
         project_id=project_id,
         gene_symbol=payload.gene_symbol,
@@ -81,3 +105,35 @@ def list_pockets(project_id: str, target_id: str, structure_id: str, db: Session
     if structure is None or structure.target_id != target_id:
         raise HTTPException(status_code=404, detail="Structure not found")
     return structure.pockets
+
+
+@router.get("/{target_id}/structures/{structure_id}/coordinates")
+def get_coordinates(
+    project_id: str, target_id: str, structure_id: str, db: Session = Depends(get_db)
+):
+    """Lazily download + cache raw coordinates (PDB) for a structure (for Mol*)."""
+    structure = db.get(Structure, structure_id)
+    if structure is None or structure.target_id != target_id:
+        raise HTTPException(status_code=404, detail="Structure not found")
+
+    key = structure.raw_artifact_key or artifact_store.key(
+        "projects", project_id, "structures", structure.id, "raw.pdb"
+    )
+    if not artifact_store.exists(key):
+        try:
+            if structure.source == StructureSource.alphafold:
+                url = (structure.prep_meta or {}).get("pdb_url")
+                from app.connectors.base import http_get
+
+                data = http_get(url).content if url else b""
+            else:
+                data = rcsb_pdb.download_structure(structure.identifier)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=502, detail=f"Download failed: {exc}") from exc
+        if not data:
+            raise HTTPException(status_code=404, detail="No coordinates available")
+        artifact_store.write_bytes(key, data)
+        structure.raw_artifact_key = key
+        db.commit()
+
+    return Response(artifact_store.read_bytes(key), media_type="chemical/x-pdb")

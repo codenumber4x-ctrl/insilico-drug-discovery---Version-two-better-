@@ -61,9 +61,14 @@ scientific solves deferred — see NEXT STEP TO RESUME).
 - [ ] Solve `openforge-chem` / `openforge-dock` / `openforge-synth` (deferred — heavy; see NEXT STEP)
 
 ### Milestone 2 — Connectors & Target Studio
-- [ ] connectors: opentargets, uniprot, rcsb_pdb, alphafold_db, chembl, bindingdb, pubchem
-- [ ] openforge-dock: PDBFixer + P2Rank adapters
-- [ ] Tab 1 TargetStudio with Mol*
+- [x] connectors: opentargets, uniprot, rcsb_pdb, alphafold_db, chembl, bindingdb, pubchem (all live-verified)
+- [x] `services/target_resolver.py` — orchestrates UniProt+OpenTargets+RCSB+AlphaFold, persists Target+Structures w/ provenance
+- [x] targets router wired to resolver (`resolve=true` default) + lazy `/coordinates` endpoint for Mol*
+- [x] Fixed SQLAlchemy JSON in-place mutation footgun (MutableDict/List on all JSON cols)
+- [x] connector parse tests (offline, mocked) + live resolution integration test (network-gated)
+- [ ] `openforge-dock` env solve + `workers/dock_adapter.py` (PDBFixer + P2Rank)
+- [ ] Bioactivity ingestion service (ChEMBL+BindingDB -> Molecules+AssayRecords, dedup by InChIKey)
+- [ ] Tab 1 TargetStudio wired to API + Mol* (`molstar` dep)
 
 ### Milestone 3 — Cheminformatics, Docking & Triage UI
 - [ ] openforge-chem: RDKit, ADMET-AI, Chemprop v2

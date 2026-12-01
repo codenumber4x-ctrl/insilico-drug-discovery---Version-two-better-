@@ -31,7 +31,13 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.ext.mutable import MutableDict, MutableList
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+# JSON columns wrapped so in-place mutations (d["k"] = v, lst.append(...)) are
+# tracked by the ORM and actually persisted — avoids a silent-data-loss footgun.
+JSONDict = MutableDict.as_mutable(JSON)
+JSONList = MutableList.as_mutable(JSON)
 
 
 def _uuid() -> str:
@@ -125,8 +131,8 @@ class Target(Base, TimestampMixin):
     organism: Mapped[str | None] = mapped_column(String(128))
     sequence: Mapped[str | None] = mapped_column(Text)
     # Open Targets disease/tractability, UniProt domain/family features, etc.
-    annotations: Mapped[dict] = mapped_column(JSON, default=dict)
-    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    annotations: Mapped[dict] = mapped_column(JSONDict, default=dict)
+    provenance: Mapped[dict] = mapped_column(JSONDict, default=dict)
 
     project: Mapped["Project"] = relationship(back_populates="targets")
     structures: Mapped[list["Structure"]] = relationship(
@@ -154,8 +160,8 @@ class Structure(Base, TimestampMixin):
     # Artifact-store keys for raw + prepared coordinates (never blobbed in DB).
     raw_artifact_key: Mapped[str | None] = mapped_column(String(512))
     prepared_artifact_key: Mapped[str | None] = mapped_column(String(512))
-    prep_meta: Mapped[dict] = mapped_column(JSON, default=dict)   # PDBFixer options/log
-    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    prep_meta: Mapped[dict] = mapped_column(JSONDict, default=dict)   # PDBFixer options/log
+    provenance: Mapped[dict] = mapped_column(JSONDict, default=dict)
 
     target: Mapped["Target"] = relationship(back_populates="structures")
     pockets: Mapped[list["Pocket"]] = relationship(
@@ -181,7 +187,7 @@ class Pocket(Base, TimestampMixin):
     size_x: Mapped[float | None] = mapped_column(Float)
     size_y: Mapped[float | None] = mapped_column(Float)
     size_z: Mapped[float | None] = mapped_column(Float)
-    residues: Mapped[list] = mapped_column(JSON, default=list)  # contact residues
+    residues: Mapped[list] = mapped_column(JSONList, default=list)  # contact residues
     source: Mapped[str] = mapped_column(String(32), default="p2rank")
 
     structure: Mapped["Structure"] = relationship(back_populates="pockets")
@@ -203,9 +209,9 @@ class Molecule(Base, TimestampMixin):
         Enum(MoleculeOrigin), default=MoleculeOrigin.uploaded
     )
     # RDKit descriptors (MW, cLogP, QED, SA, HBD/HBA, TPSA, PAINS/Brenk flags...)
-    descriptors: Mapped[dict] = mapped_column(JSON, default=dict)
+    descriptors: Mapped[dict] = mapped_column(JSONDict, default=dict)
     svg_artifact_key: Mapped[str | None] = mapped_column(String(512))
-    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    provenance: Mapped[dict] = mapped_column(JSONDict, default=dict)
 
     project: Mapped["Project"] = relationship(back_populates="molecules")
     scores: Mapped[list["MoleculeScore"]] = relationship(
@@ -233,7 +239,7 @@ class AssayRecord(Base, TimestampMixin):
     assay_description: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str] = mapped_column(String(32))                 # chembl/bindingdb
     source_id: Mapped[str | None] = mapped_column(String(64))       # activity id
-    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    provenance: Mapped[dict] = mapped_column(JSONDict, default=dict)
 
     target: Mapped["Target"] = relationship(back_populates="assays")
     molecule: Mapped["Molecule | None"] = relationship(back_populates="assays")
@@ -261,7 +267,7 @@ class MoleculeScore(Base, TimestampMixin):
     tool: Mapped[str] = mapped_column(String(64))        # vina/admet_ai/chemprop/prolif/mpo
     key: Mapped[str] = mapped_column(String(128))        # affinity_kcal_mol / hERG / QED...
     value_num: Mapped[float | None] = mapped_column(Float)
-    value_json: Mapped[dict | None] = mapped_column(JSON)   # pose list, fp dict, etc.
+    value_json: Mapped[dict | None] = mapped_column(JSONDict)   # pose list, fp dict, etc.
     pose_artifact_key: Mapped[str | None] = mapped_column(String(512))  # docked .sdf
 
     molecule: Mapped["Molecule"] = relationship(back_populates="scores")
@@ -276,10 +282,10 @@ class PipelineRun(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(255))
     status: Mapped[RunStatus] = mapped_column(Enum(RunStatus), default=RunStatus.draft)
     # Serialized DAG: {"nodes": [...], "edges": [...]} (React Flow compatible).
-    dag: Mapped[dict] = mapped_column(JSON, default=dict)
-    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    dag: Mapped[dict] = mapped_column(JSONDict, default=dict)
+    params: Mapped[dict] = mapped_column(JSONDict, default=dict)
     # Runtime bookkeeping: node statuses, current paused gate, etc.
-    state: Mapped[dict] = mapped_column(JSON, default=dict)
+    state: Mapped[dict] = mapped_column(JSONDict, default=dict)
 
     project: Mapped["Project"] = relationship(back_populates="pipeline_runs")
     jobs: Mapped[list["Job"]] = relationship(
@@ -310,8 +316,8 @@ class Job(Base, TimestampMixin):
     gate_status: Mapped[GateStatus | None] = mapped_column(Enum(GateStatus))
 
     celery_task_id: Mapped[str | None] = mapped_column(String(64))
-    params: Mapped[dict] = mapped_column(JSON, default=dict)
-    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    params: Mapped[dict] = mapped_column(JSONDict, default=dict)
+    result: Mapped[dict] = mapped_column(JSONDict, default=dict)
     error: Mapped[str | None] = mapped_column(Text)
     progress: Mapped[float] = mapped_column(Float, default=0.0)     # 0..1
     log_artifact_key: Mapped[str | None] = mapped_column(String(512))

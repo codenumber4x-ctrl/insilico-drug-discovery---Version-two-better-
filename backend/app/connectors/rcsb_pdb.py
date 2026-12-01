@@ -118,6 +118,31 @@ def best_structures(uniprot_id: str, limit: int = 10) -> list[PDBStructure]:
     return out[:limit]
 
 
+def uniprot_for_pdb(pdb_id: str) -> str | None:
+    """Best-effort UniProt accession for a PDB entry (first polymer entity)."""
+    pdb_id = pdb_id.upper()
+    try:
+        entry = http_get(f"{DATA_ENTRY}/{pdb_id}").json()
+    except Exception:  # noqa: BLE001
+        return None
+    poly_ids = (entry.get("rcsb_entry_container_identifiers") or {}).get(
+        "polymer_entity_ids"
+    ) or []
+    for eid in poly_ids:
+        try:
+            pe = http_get(
+                f"https://data.rcsb.org/rest/v1/core/polymer_entity/{pdb_id}/{eid}"
+            ).json()
+        except Exception:  # noqa: BLE001
+            continue
+        for ref in (pe.get("rcsb_polymer_entity_container_identifiers") or {}).get(
+            "reference_sequence_identifiers", []
+        ) or []:
+            if ref.get("database_name") == "UniProt":
+                return ref.get("database_accession")
+    return None
+
+
 def download_structure(pdb_id: str, fmt: str = "pdb") -> bytes:
     """Download raw coordinates (pdb|cif)."""
     pdb_id = pdb_id.upper()

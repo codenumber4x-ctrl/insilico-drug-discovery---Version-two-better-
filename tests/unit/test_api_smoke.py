@@ -69,12 +69,16 @@ def test_project_molecule_flow(client):
 def test_target_and_pipeline(client):
     pid = client.post("/projects", json={"name": "p"}).json()["id"]
 
-    r = client.post(f"/projects/{pid}/targets", json={"gene_symbol": "ABL1", "pdb_id": "1IEP"})
+    # resolve=false keeps the unit test offline + deterministic (no connectors).
+    r = client.post(
+        f"/projects/{pid}/targets?resolve=false",
+        json={"gene_symbol": "ABL1", "pdb_id": "1IEP"},
+    )
     assert r.status_code == 201
     assert r.json()["annotations"]["seed_pdb_id"] == "1IEP"
 
     # target requires at least one identifier
-    r = client.post(f"/projects/{pid}/targets", json={})
+    r = client.post(f"/projects/{pid}/targets?resolve=false", json={})
     assert r.status_code == 422
 
     # pipeline run + gate decision
