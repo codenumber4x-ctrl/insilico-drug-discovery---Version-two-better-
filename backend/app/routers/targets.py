@@ -23,6 +23,7 @@ from app.schemas.resources import (
 from app.db.models import AssayRecord
 from app.services.artifact_store import artifact_store
 from app.services.bioactivity import BioactivityIngestService
+from app.services.structure_prep import StructurePrepService
 from app.services.target_resolver import TargetResolveService
 
 router = APIRouter(prefix="/projects/{project_id}/targets", tags=["targets"])
@@ -107,6 +108,28 @@ def list_pockets(project_id: str, target_id: str, structure_id: str, db: Session
     if structure is None or structure.target_id != target_id:
         raise HTTPException(status_code=404, detail="Structure not found")
     return structure.pockets
+
+
+@router.post("/{target_id}/structures/{structure_id}/prepare")
+def prepare_structure(
+    project_id: str,
+    target_id: str,
+    structure_id: str,
+    ph: float = Query(7.4),
+    keep_water: bool = Query(False),
+    run_pockets: bool = Query(True),
+    db: Session = Depends(get_db),
+) -> dict:
+    """One-click PDBFixer prep + P2Rank pocket detection (runs in dock env)."""
+    structure = db.get(Structure, structure_id)
+    if structure is None or structure.target_id != target_id:
+        raise HTTPException(status_code=404, detail="Structure not found")
+    try:
+        return StructurePrepService(db).prepare(
+            structure, project_id, ph=ph, keep_water=keep_water, run_pockets=run_pockets
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=f"Prep failed: {exc}") from exc
 
 
 @router.get("/{target_id}/structures/{structure_id}/coordinates")

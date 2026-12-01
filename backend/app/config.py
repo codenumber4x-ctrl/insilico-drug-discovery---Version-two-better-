@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     p2rank_home: str = Field(default="./third_party/p2rank_2.4.2")
     aizynth_data: str = Field(default="./aizynth_data")
 
+    # --- Micromamba (for cross-env adapter invocation) ---
+    micromamba_bin: str = Field(default="micromamba")
+    mamba_root_prefix: str = Field(default="./.micromamba")
+    # When true, run adapters in-process (tests / single-env dev) instead of
+    # shelling out to `micromamba run -n <env>`.
+    adapters_in_process: bool = Field(default=False)
+
     # --- API ---
     api_host: str = Field(default="0.0.0.0")
     api_port: int = Field(default=8000)
