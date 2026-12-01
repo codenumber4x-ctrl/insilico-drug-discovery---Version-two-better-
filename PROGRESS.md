@@ -9,11 +9,14 @@
 
 ## Current Milestone
 
-**Milestones 1 & 2 COMPLETE.** Next: **Milestone 3 — Cheminformatics, Docking & Triage UI.**
+**Milestones 1 & 2 COMPLETE. M3 backend (docking + chem adapters) COMPLETE.
+M5 ABL1 benchmark PASSES.** Remaining: M3 frontend Tabs 2/3, M4 (pipeline
+engine + AiZynthFinder + Tab 4), M5 polish.
 
-### Active sub-task
-Starting M3: solve `openforge-chem` env (RDKit/ADMET-AI/Chemprop), build
-Vina+Meeko+ProLIF docking adapter (benchmark-critical), then Tabs 2 & 3.
+### 🏆 ABL1 benchmark result (make benchmark-abl1, CPU, 55s)
+`affinity = -12.73 kcal/mol · redock RMSD = 0.61 Å (< 2.0 ✓) · Met318 hinge
+H-bond present ✓ · 104 ADMET endpoints ✓` — the full Phase-1 pipeline
+(RCSB→PDBFixer→P2Rank→Meeko→Vina→ProLIF→ADMET-AI) is validated end-to-end.
 
 ---
 
