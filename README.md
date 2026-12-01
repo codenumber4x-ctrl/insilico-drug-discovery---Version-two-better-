@@ -51,6 +51,12 @@ make frontend       # http://localhost:5173
 make benchmark-abl1 # ABL1 / 1IEP / Imatinib redock (RMSD < 2.0 Å) + ProLIF + ADMET-AI
 ```
 
+## Windows
+
+The GUI runs in any Windows browser, but the docking backend is Linux-first.
+Run the whole stack on Windows via **WSL2** — step-by-step guide:
+[`docs/WINDOWS.md`](./docs/WINDOWS.md).
+
 ## Phase plan
 
 - **Phase 1 (now, CPU laptop):** connectors, RDKit, PDBFixer, P2Rank, Meeko,
