@@ -9,10 +9,24 @@
 
 ## Current Milestone
 
-**ALL 5 MILESTONES COMPLETE.** Full Phase-1 platform built, wired, and verified
-end-to-end. Optional polish remaining: React Flow visual DAG editor + live
-WebSocket log streaming (list-based node status works now); AiZynthFinder public
-data (blocked by sandbox proxy — works on a zenodo-accessible network).
+**ALL 5 MILESTONES COMPLETE + GUI hardened and visually verified.**
+
+### GUI fix & verification (post-review)
+- **Critical bug fixed:** Vite dev proxy targeted `localhost` → resolved to IPv6
+  `::1` while uvicorn binds IPv4 → *every* API call silently failed. Now
+  `127.0.0.1`. This was the main "nothing works" cause.
+- **`make dev-all`** (`scripts/dev.sh`): one command, SQLite, NO Docker/Redis/
+  Celery — seeds demo data + starts API + GUI wired together.
+- GUI now has: offline banner, Help modal (full workflow docs), Settings modal,
+  example target/molecule chips, standalone PDB 3D viewer, SMILES/CSV import.
+- **Verified headlessly with Playwright** (`make test-gui`, screenshots): health
+  badge online, 4 tabs render, 4 seeded molecules show in Hit Triage with 2D
+  depictions + MPO bars, Help opens, and Mol* loads the 1IEP structure in 3D.
+
+Optional polish remaining: React Flow visual DAG editor + WebSocket log
+streaming (list-based node status works now); AiZynthFinder public data (blocked
+by sandbox proxy — works on a zenodo-accessible network); a harmless Mol*
+volume-server CORS console warning.
 
 ### 🏆 ABL1 benchmark result (make benchmark-abl1, CPU, 55s)
 `affinity = -12.73 kcal/mol · redock RMSD = 0.61 Å (< 2.0 ✓) · Met318 hinge

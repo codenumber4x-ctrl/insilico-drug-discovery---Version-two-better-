@@ -119,6 +119,11 @@ test-backend: ## Backend pytest suite
 test-frontend: ## Frontend typecheck + build smoke
 	cd frontend && npm install && npm run build
 
+.PHONY: test-gui
+test-gui: ## Headless Playwright GUI smoke (needs a running stack: make dev-all)
+	cd frontend && npx playwright install chromium >/dev/null 2>&1 || true; \
+	node ../tests/e2e/gui_smoke.cjs
+
 benchmark-abl1: ## Single-laptop E2E: ABL1/1IEP Imatinib redock + ProLIF + ADMET-AI
 	OPENFORGE_RUN_BENCHMARK=1 \
 	OPENFORGE_MICROMAMBA_BIN="$(MAMBA)" \
