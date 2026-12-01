@@ -29,7 +29,16 @@ ADAPTER_SPECS: dict[str, tuple[str, str]] = {
     "admet_ai": ("openforge-chem", "workers.chem_adapter:AdmetAIAdapter"),
     "chemprop": ("openforge-chem", "workers.chem_adapter:ChempropAdapter"),
     "aizynthfinder": ("openforge-synth", "workers.synth_adapter:AiZynthAdapter"),
+    # Phase-2 stubs (pure-python; run in-process, report 'skipped').
+    "boltz2": ("openforge-api", "workers.extensions.phase2:Boltz2Adapter"),
+    "unidock": ("openforge-api", "workers.extensions.phase2:UniDockAdapter"),
+    "reinvent4": ("openforge-api", "workers.extensions.phase2:Reinvent4Adapter"),
+    "openmm_md": ("openforge-api", "workers.extensions.phase2:OpenMMMDAdapter"),
+    "openfe_rbfe": ("openforge-api", "workers.extensions.phase2:OpenFEAdapter"),
 }
+
+# Phase-2 stubs run in-process (no heavy deps) regardless of adapters_in_process.
+_IN_PROCESS_TOOLS = {"boltz2", "unidock", "reinvent4", "openmm_md", "openfe_rbfe"}
 
 
 class AdapterInvocationError(RuntimeError):
@@ -53,7 +62,7 @@ def run_adapter(
     out_file = workdir / "result.json"
     in_file.write_text(json.dumps(payload))
 
-    if settings.adapters_in_process:
+    if settings.adapters_in_process or tool in _IN_PROCESS_TOOLS:
         return _run_in_process(spec, payload, workdir)
 
     cmd = [
@@ -81,6 +90,11 @@ def run_adapter(
 def _run_in_process(spec: str, payload: dict, workdir: Path) -> dict:
     """In-process fallback (only valid when the current env has the tool)."""
     import importlib
+    import sys
+
+    # Ensure `workers` (repo root) is importable.
+    if str(_REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(_REPO_ROOT))
 
     module_name, _, cls_name = spec.partition(":")
     module = importlib.import_module(module_name)

@@ -69,14 +69,16 @@ def get_run(project_id: str, run_id: str, db: Session = Depends(get_db)) -> Pipe
 
 @router.post("/{run_id}/start", response_model=PipelineRunOut)
 def start_run(project_id: str, run_id: str, db: Session = Depends(get_db)) -> PipelineRun:
+    """Execute the pipeline DAG. Runs until completion or the first Human Gate."""
+    from app.services.pipeline_engine import PipelineEngine
+
     run = db.get(PipelineRun, run_id)
     if run is None or run.project_id != project_id:
         raise HTTPException(status_code=404, detail="Run not found")
-    # Engine kickoff is wired in M4; here we transition state so the UI reacts.
-    run.status = RunStatus.running
-    db.commit()
-    db.refresh(run)
-    return run
+    try:
+        return PipelineEngine(db).start(run)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=f"Pipeline start failed: {exc}") from exc
 
 
 @router.post("/{run_id}/gate", response_model=PipelineRunOut)
@@ -98,9 +100,15 @@ def gate_decision(
     }
     state["gates"] = gates
     run.state = state
-    # If paused at this gate, flip back to running for the engine to continue.
-    if run.status == RunStatus.paused:
-        run.status = RunStatus.running
     db.commit()
+
+    # If paused at this gate, resume the engine (continues downstream stages).
+    if run.status == RunStatus.paused:
+        from app.services.pipeline_engine import PipelineEngine
+
+        try:
+            return PipelineEngine(db).resume(run)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=500, detail=f"Resume failed: {exc}") from exc
     db.refresh(run)
     return run
