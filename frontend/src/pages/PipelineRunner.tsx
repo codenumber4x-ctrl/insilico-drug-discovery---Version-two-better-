@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { api, type PipelineRun } from "../api/client";
 import { useDefaultProject } from "../api/useDefaultProject";
+import PipelineCanvas from "../components/PipelineCanvas";
 import { Panel } from "../components/Panel";
 
 // Tab 4 — Pipeline Automator & Job Monitor: preset templates, run execution,
@@ -35,13 +36,6 @@ const PRESETS: { name: string; dag: { nodes: { id: string; tool: string; params?
     },
   },
 ];
-
-const STATUS_COLOR: Record<string, string> = {
-  done: "text-forge-good",
-  failed: "text-forge-bad",
-  awaiting_gate: "text-forge-warn",
-  pending: "text-gray-500",
-};
 
 export default function PipelineRunner() {
   const qc = useQueryClient();
@@ -119,64 +113,49 @@ export default function PipelineRunner() {
       </div>
 
       <div className="col-span-6">
-        <Panel title="Execution" className="h-full">
-          {!run ? (
-            <div className="flex h-[70vh] items-center justify-center text-sm text-gray-500">
-              Run a preset to execute a pipeline. Nodes execute in topological order;
-              Human Gate nodes pause for approval.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-gray-400">Status:</span>
-                <span className={`font-medium ${
-                  run.status === "completed" ? "text-forge-good" :
-                  run.status === "paused" ? "text-forge-warn" :
-                  run.status === "failed" ? "text-forge-bad" : "text-forge-accent"}`}>
+        <Panel
+          title="Pipeline DAG"
+          className="h-full"
+          right={
+            run ? (
+              <span className="flex items-center gap-2 text-xs">
+                <span
+                  className={`font-medium ${
+                    run.status === "completed" ? "text-forge-good" :
+                    run.status === "paused" ? "text-forge-warn" :
+                    run.status === "failed" ? "text-forge-bad" : "text-forge-accent"}`}
+                >
                   {run.status}
                 </span>
                 {run.state?.frontier != null && (
-                  <span className="text-xs text-gray-500">
-                    · frontier: {(run.state.frontier as string[]).length} molecules
+                  <span className="text-gray-500">
+                    · {(run.state.frontier as string[]).length} mols
                   </span>
                 )}
+              </span>
+            ) : undefined
+          }
+        >
+          <div className="h-[72vh]">
+            {!run ? (
+              <div className="flex h-full items-center justify-center rounded-md border border-dashed border-forge-border text-center text-sm text-gray-500">
+                Run a preset to build and execute the DAG. Nodes run in topological
+                order; the Human Gate pauses for your approval.
               </div>
-
-              <div className="space-y-2">
-                {dagNodes.map((n, i) => {
-                  const st = nodeStatus[n.id] ?? "pending";
-                  const out = outputs[n.id];
-                  return (
-                    <div key={n.id} className="flex items-start gap-3 rounded border border-forge-border p-2.5">
-                      <span className="mt-0.5 text-xs text-gray-600">{i + 1}</span>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm text-gray-200">
-                            {n.tool === "gate" ? "⏸ Human Gate" : n.tool}
-                          </span>
-                          <span className={`text-xs ${STATUS_COLOR[st] ?? "text-gray-400"}`}>{st}</span>
-                        </div>
-                        {out && (
-                          <div className="mt-1 text-[11px] text-gray-500">
-                            {Object.entries(out).map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}
-                          </div>
-                        )}
-                        {pausedNode === n.id && run.status === "paused" && (
-                          <button
-                            onClick={() => approveGate.mutate(n.id)}
-                            disabled={approveGate.isPending}
-                            className="mt-2 rounded bg-forge-good px-3 py-1 text-xs font-medium text-black disabled:opacity-50"
-                          >
-                            {approveGate.isPending ? "Resuming…" : `Approve ${(run.state?.gate_candidates as string[] ?? []).length} & Resume`}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+            ) : (
+              <PipelineCanvas
+                dag={{
+                  nodes: dagNodes,
+                  edges: ((run.dag?.edges ?? []) as { source: string; target: string }[]),
+                }}
+                nodeStatus={nodeStatus}
+                nodeOutputs={outputs}
+                pausedNode={run.status === "paused" ? pausedNode : null}
+                candidates={(run.state?.gate_candidates as string[] ?? []).length}
+                onApproveGate={(id) => approveGate.mutate(id)}
+              />
+            )}
+          </div>
         </Panel>
       </div>
 
