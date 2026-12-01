@@ -1,0 +1,137 @@
+// Typed REST client for the OpenForge-CADD backend.
+// All calls go through the Vite dev proxy ("/api" -> backend :8000).
+
+const BASE = "/api";
+
+export interface Project {
+  id: string;
+  name: string;
+  description?: string | null;
+}
+
+export interface Target {
+  id: string;
+  project_id: string;
+  gene_symbol?: string | null;
+  uniprot_id?: string | null;
+  organism?: string | null;
+  annotations: Record<string, unknown>;
+}
+
+export interface Molecule {
+  id: string;
+  project_id: string;
+  name?: string | null;
+  smiles: string;
+  inchikey?: string | null;
+  origin: string;
+  descriptors: Record<string, unknown>;
+  svg_artifact_key?: string | null;
+}
+
+export interface MoleculeScore {
+  id: string;
+  molecule_id: string;
+  tool: string;
+  key: string;
+  value_num?: number | null;
+  value_json?: Record<string, unknown> | null;
+}
+
+export interface ToolSpec {
+  name: string;
+  label: string;
+  category: string;
+  phase: "phase1" | "phase2";
+  env: string;
+  license: string;
+  requires_gpu: boolean;
+  enabled: boolean;
+  description: string;
+}
+
+export interface Job {
+  id: string;
+  tool: string;
+  status: string;
+  gate_status?: string | null;
+  queue: string;
+  progress: number;
+  result: Record<string, unknown>;
+  error?: string | null;
+  run_id?: string | null;
+}
+
+export interface PipelineRun {
+  id: string;
+  project_id: string;
+  name: string;
+  status: string;
+  dag: Record<string, unknown>;
+  params: Record<string, unknown>;
+  state: Record<string, unknown>;
+}
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`${res.status} ${res.statusText}: ${text}`);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export const api = {
+  health: () => req<{ status: string; rdkit: boolean }>("/health"),
+
+  // projects
+  listProjects: () => req<Project[]>("/projects"),
+  createProject: (body: { name: string; description?: string }) =>
+    req<Project>("/projects", { method: "POST", body: JSON.stringify(body) }),
+  getProject: (id: string) => req<Project>(`/projects/${id}`),
+
+  // targets
+  listTargets: (pid: string) => req<Target[]>(`/projects/${pid}/targets`),
+  createTarget: (
+    pid: string,
+    body: { gene_symbol?: string; uniprot_id?: string; pdb_id?: string },
+  ) =>
+    req<Target>(`/projects/${pid}/targets`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  // molecules
+  listMolecules: (pid: string) => req<Molecule[]>(`/projects/${pid}/molecules`),
+  createMolecule: (pid: string, body: { smiles: string; name?: string }) =>
+    req<Molecule>(`/projects/${pid}/molecules`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  createMoleculesBatch: (pid: string, smiles_list: string[]) =>
+    req<Molecule[]>(`/projects/${pid}/molecules/batch`, {
+      method: "POST",
+      body: JSON.stringify({ smiles_list }),
+    }),
+  moleculeScores: (pid: string, mid: string) =>
+    req<MoleculeScore[]>(`/projects/${pid}/molecules/${mid}/scores`),
+  moleculeSvgUrl: (pid: string, mid: string) =>
+    `${BASE}/projects/${pid}/molecules/${mid}/svg`,
+
+  // tools / jobs / pipelines
+  listTools: () => req<ToolSpec[]>("/tools"),
+  listJobs: (params?: { run_id?: string; project_id?: string }) => {
+    const q = new URLSearchParams(params as Record<string, string>).toString();
+    return req<Job[]>(`/jobs${q ? `?${q}` : ""}`);
+  },
+  listRuns: (pid: string) => req<PipelineRun[]>(`/projects/${pid}/pipelines`),
+  createRun: (pid: string, body: { name: string; dag?: object; params?: object }) =>
+    req<PipelineRun>(`/projects/${pid}/pipelines`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+};

@@ -55,7 +55,10 @@ scientific solves deferred — see NEXT STEP TO RESUME).
 - [x] Backend: Pydantic schemas (base contracts)
 - [x] Backend: routers skeleton (projects/targets/molecules/tools/pipelines/jobs)
 - [x] Frontend: Vite + React + TS + Tailwind shell, 4 tab pages stubbed
-- [ ] **Solve micromamba envs** (deferred — heavy; see NEXT STEP)
+- [x] Alembic migrations (`0001_initial`) + `app/seed.py` demo data
+- [x] pytest smoke suite (4 tests, all green) + frontend build verified
+- [x] **Solve `openforge-api` env** (rdkit+fastapi+rcsb+chembl) — DONE & verified
+- [ ] Solve `openforge-chem` / `openforge-dock` / `openforge-synth` (deferred — heavy; see NEXT STEP)
 
 ### Milestone 2 — Connectors & Target Studio
 - [ ] connectors: opentargets, uniprot, rcsb_pdb, alphafold_db, chembl, bindingdb, pubchem
@@ -86,20 +89,44 @@ scientific solves deferred — see NEXT STEP TO RESUME).
 - `git status` → clean, no commits, branch `claude/happy-shannon-2rr5p7`.
 - Tool probe → docker/compose/node/npm/python/java present; micromamba/conda absent.
 - Installed micromamba 2.10.0 → `~/.local/bin/micromamba`.
+- Solved `openforge-api` env (`micromamba create -f envs/openforge-api.yml`) → OK;
+  rdkit standardization verified (aspirin InChIKey `BSYNRYMUTXBXSQ-UHFFFAOYSA-N`).
+- `pytest ../tests/unit` → **4 passed** (health, tools registry, molecule CRUD+dedup+SVG, target+pipeline gate).
+- `npm run build` (frontend) → typecheck clean, vite bundle 311 kB.
+- `alembic upgrade head` + `python -m app.seed` on SQLite → 10 tables created, ABL1 demo seeded.
+
+### How to run things (verified commands)
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+export MAMBA_ROOT_PREFIX="$PWD/.micromamba"       # envs live under ./.micromamba
+micromamba run -n openforge-api python -m pytest tests/unit -q
+cd frontend && npm install && npm run build
+```
 
 ---
 
 ## NEXT STEP TO RESUME
 
 1. Read this file, then `git status` + `git log -n 5`.
-2. If backend scaffold committed: proceed to **solve the micromamba envs**:
+2. **Milestone 1 core is DONE & committed** (scaffold, backend API, frontend
+   shell, migrations, seed, tests). `openforge-api` env is solved under
+   `./.micromamba/envs/openforge-api`.
+3. **Begin Milestone 2 — Connectors & Target Studio.** Start with the simplest
+   REST connector and build out:
+   - `backend/app/connectors/uniprot.py` (REST, simplest) → then `rcsb_pdb.py`,
+     `alphafold_db.py`, `opentargets.py` (GraphQL), `chembl.py`, `bindingdb.py`,
+     `pubchem.py`. Each returns provenance-tagged Pydantic models; cache to DB.
+   - Wire a `TargetResolveService` behind `POST /projects/{id}/targets` (replace
+     the M1 stub that just stores identifiers).
+   - `openforge-dock` env: solve it, then `workers/dock_adapter.py` PDBFixer +
+     P2Rank adapters (needs `make download-p2rank`).
+   - Frontend Tab 1 TargetStudio: add `molstar` dep, render structure + pockets.
+4. **Heavy env solves still pending** (do when their milestone needs them):
    ```bash
-   export PATH="$HOME/.local/bin:$PATH"
-   make setup-env-api      # lightest first (rdkit + fastapi stack)
+   export PATH="$HOME/.local/bin:$PATH"; export MAMBA_ROOT_PREFIX="$PWD/.micromamba"
+   make setup-env-dock     # M2 (pdbfixer, openmm, vina, meeko, prolif, openjdk17)
+   make setup-env-chem     # M3 (rdkit, chemprop, admet-ai) — watch for pin clash
+   make setup-env-synth    # M4 (aizynthfinder, already split out)
    ```
-   Solve order: api → chem → dock → synth. If `openforge-chem`
-   (admet-ai + chemprop) conflicts, that is expected — `aizynthfinder` is
-   already split into `openforge-synth.yml`; if admet-ai vs chemprop still
-   clash, split admet-ai into its own env. **Never** use `--no-deps` or force
-   broken pins.
-3. Then begin **Milestone 2** connectors (start with `uniprot.py` — simplest REST).
+   If `openforge-chem` (admet-ai + chemprop) reports ANY pin clash, split
+   admet-ai into its own env. **Never** use `--no-deps` or force broken pins.

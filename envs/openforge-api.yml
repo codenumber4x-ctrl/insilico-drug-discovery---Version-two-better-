@@ -26,6 +26,9 @@ dependencies:
   # --- data connectors ---
   - requests
   - tenacity             # retry/backoff for API clients
+  # --- testing ---
+  - pytest=8.*
+  - pytest-asyncio
   - pip:
       - rcsb-api                     # RCSB PDB search/fetch (BSD)
       - chembl_webresource_client    # ChEMBL client (MIT)
