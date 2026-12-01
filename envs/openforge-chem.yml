@@ -12,6 +12,7 @@ dependencies:
   - pip
   - rdkit=2024.*             # BSD-3-Clause
   - numpy<2
+  - pydantic=2.*           # worker ToolResult contract
   - pip:
       - chemprop>=2.0,<3     # D-MPNN QSAR (MIT)
       - admet-ai             # ~40+ TDC ADMET endpoints (MIT)
