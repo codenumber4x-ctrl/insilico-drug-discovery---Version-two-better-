@@ -8,6 +8,13 @@ import { Panel } from "../components/Panel";
 
 // Tab 2 — Design Workspace: sketch/edit a molecule, "Evaluate Analog" runs
 // RDKit + ADMET-AI, results shown as traffic-light cards.
+const EXAMPLES = [
+  { name: "Imatinib", smiles: "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1" },
+  { name: "Dasatinib", smiles: "Cc1nc(Nc2ncc(C(=O)Nc3c(C)cccc3Cl)s2)cc(N2CCN(CCO)CC2)n1" },
+  { name: "Gefitinib", smiles: "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1" },
+  { name: "Aspirin", smiles: "CC(=O)Oc1ccccc1C(=O)O" },
+];
+
 const ADMET_PANEL = [
   { key: "hERG", label: "hERG", flip: false },
   { key: "AMES", label: "AMES mutagenicity", flip: false },
@@ -78,7 +85,21 @@ export default function DesignWorkspace() {
           }
           className="h-full"
         >
-          <div className="h-[70vh]">
+          <div className="mb-2 flex flex-wrap gap-1">
+            {EXAMPLES.map((e) => (
+              <button
+                key={e.name}
+                onClick={() => {
+                  setSmiles(e.smiles);
+                  setPreviewSvg(null);
+                }}
+                className="rounded border border-forge-border px-2 py-0.5 text-[11px] text-gray-400 hover:border-forge-accent hover:text-gray-200"
+              >
+                {e.name}
+              </button>
+            ))}
+          </div>
+          <div className="h-[64vh]">
             <KetcherEditor smiles={smiles} previewSvg={previewSvg} onChange={setSmiles} />
           </div>
         </Panel>

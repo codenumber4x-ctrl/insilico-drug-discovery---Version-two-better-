@@ -7,12 +7,14 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // Backend API + WebSocket during dev.
+      // Use 127.0.0.1 (not "localhost"): on dual-stack hosts "localhost" can
+      // resolve to IPv6 ::1 while uvicorn binds IPv4, breaking every API call.
       "/api": {
-        target: "http://localhost:8000",
+        target: "http://127.0.0.1:8000",
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/api/, ""),
       },
-      "/ws": { target: "ws://localhost:8000", ws: true },
+      "/ws": { target: "ws://127.0.0.1:8000", ws: true },
     },
   },
 });

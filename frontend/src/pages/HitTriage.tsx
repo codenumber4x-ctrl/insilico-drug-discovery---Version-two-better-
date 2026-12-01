@@ -1,11 +1,73 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { api, type TriageRow } from "../api/client";
 import { useDefaultProject } from "../api/useDefaultProject";
+import { Modal } from "../components/Modal";
 import { Panel } from "../components/Panel";
 import SarCharts from "../components/SarCharts";
 import SarTable, { type SarTableRow } from "../components/SarTable";
+
+function parseSmilesInput(text: string): string[] {
+  // Accept newline list, or CSV with a 'smiles' column (first token per line).
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return [];
+  const header = lines[0].toLowerCase();
+  const isCsv = header.includes("smiles") || header.includes(",");
+  const body = header.includes("smiles") ? lines.slice(1) : lines;
+  return body
+    .map((l) => (isCsv ? l.split(/[,\t]/)[0] : l).trim())
+    .filter((s) => s && !s.toLowerCase().startsWith("smiles"));
+}
+
+function ImportModal({
+  pid,
+  onClose,
+  onDone,
+}: {
+  pid: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [text, setText] = useState("");
+  const imp = useMutation({
+    mutationFn: (smiles: string[]) => api.createMoleculesBatch(pid, smiles),
+    onSuccess: () => {
+      onDone();
+      onClose();
+    },
+  });
+  const smiles = parseSmilesInput(text);
+  return (
+    <Modal title="Import molecules" onClose={onClose}>
+      <div className="space-y-3 text-sm">
+        <p className="text-gray-400">
+          Paste SMILES (one per line) or a CSV with a <code>smiles</code> column.
+          Invalid entries are skipped; duplicates dedupe by InChIKey.
+        </p>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={8}
+          spellCheck={false}
+          placeholder={"CCO\nc1ccccc1\nCC(=O)Oc1ccccc1C(=O)O"}
+          className="w-full resize-none rounded border border-forge-border bg-forge-bg px-3 py-2 font-mono text-xs text-gray-200 outline-none focus:border-forge-accent"
+        />
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-gray-500">{smiles.length} molecules detected</span>
+          <button
+            onClick={() => imp.mutate(smiles)}
+            disabled={smiles.length === 0 || imp.isPending}
+            className="rounded bg-forge-accent px-3 py-1.5 text-xs font-medium text-black disabled:opacity-50"
+          >
+            {imp.isPending ? "Importing…" : `Import ${smiles.length}`}
+          </button>
+        </div>
+        {imp.isError && <p className="text-xs text-forge-bad">{(imp.error as Error).message}</p>}
+      </div>
+    </Modal>
+  );
+}
 
 interface Filters {
   maxAffinity: number | null;
@@ -25,9 +87,11 @@ function toCSV(rows: TriageRow[]): string {
 }
 
 export default function HitTriage() {
+  const qc = useQueryClient();
   const { data: project } = useDefaultProject();
   const pid = project?.id;
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showImport, setShowImport] = useState(false);
   const [filters, setFilters] = useState<Filters>({
     maxAffinity: null, minQED: 0, maxHerg: 1, synthOnly: false,
   });
@@ -105,9 +169,14 @@ export default function HitTriage() {
         <Panel
           title={`Candidates${project ? ` · ${project.name}` : ""}`}
           right={
-            <button onClick={exportCSV} className="rounded border border-forge-border px-2 py-1 text-xs hover:border-forge-accent">
-              Export CSV
-            </button>
+            <div className="flex gap-2">
+              <button onClick={() => setShowImport(true)} className="rounded border border-forge-border px-2 py-1 text-xs hover:border-forge-accent">
+                Import
+              </button>
+              <button onClick={exportCSV} className="rounded border border-forge-border px-2 py-1 text-xs hover:border-forge-accent">
+                Export CSV
+              </button>
+            </div>
           }
         >
           <SarTable rows={filtered} selectedId={selectedId} onSelect={(r) => setSelectedId(r.id)} />
@@ -145,6 +214,14 @@ export default function HitTriage() {
           </Panel>
         )}
       </div>
+
+      {showImport && pid && (
+        <ImportModal
+          pid={pid}
+          onClose={() => setShowImport(false)}
+          onDone={() => qc.invalidateQueries({ queryKey: ["triage", pid] })}
+        />
+      )}
     </div>
   );
 }

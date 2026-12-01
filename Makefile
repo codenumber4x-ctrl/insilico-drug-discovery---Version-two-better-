@@ -82,9 +82,12 @@ migrate-rev: ## Autogenerate a new migration: make migrate-rev m="msg"
 	cd backend && $(RUN) openforge-api alembic revision --autogenerate -m "$(m)"
 
 # -------------------------------------------------------------------- DEV
-.PHONY: dev api worker-dock worker-chem worker-synth frontend seed
-dev: infra-up ## Start full stack (infra + api + workers + frontend) with seed data
-	@echo "Starting API, workers, and frontend. Use 'make api', 'make worker-*', 'make frontend' in separate terminals for logs."
+.PHONY: dev dev-all api worker-dock worker-chem worker-synth frontend seed
+dev-all: ## ⭐ One command: API + GUI, SQLite, NO Docker/Redis needed (Ctrl-C to stop)
+	./scripts/dev.sh
+
+dev: infra-up ## Full production-shaped stack (infra + seed); then run api/worker-*/frontend
+	@echo "Infra up. For a zero-dependency dev run instead, use 'make dev-all'."
 	$(MAKE) seed || true
 	@echo "Run in separate shells:  make api  |  make worker-dock  |  make worker-chem  |  make frontend"
 

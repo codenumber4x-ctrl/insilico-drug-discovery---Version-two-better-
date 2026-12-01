@@ -5,18 +5,29 @@ import { api, type Structure } from "../api/client";
 import { useDefaultProject } from "../api/useDefaultProject";
 import MolstarViewport from "../components/MolstarViewport";
 import { Panel } from "../components/Panel";
+import { useSettings } from "../lib/settings";
+
+const EXAMPLE_TARGETS = [
+  { label: "ABL1 (kinase)", q: "ABL1" },
+  { label: "EGFR (kinase)", q: "EGFR" },
+  { label: "ADRB2 (GPCR)", q: "ADRB2" },
+  { label: "1IEP (PDB)", q: "1IEP" },
+];
 
 // Tab 1 — Target Studio: search/resolve a target, pick a structure, one-click
 // PDBFixer prep + P2Rank pockets, and view it all in Mol*.
 export default function TargetStudio() {
   const qc = useQueryClient();
   const { data: project } = useDefaultProject();
+  const settings = useSettings();
   const pid = project?.id;
 
-  const [query, setQuery] = useState("ABL1");
+  const [query, setQuery] = useState(settings.defaultTarget || "ABL1");
   const [targetId, setTargetId] = useState<string | null>(null);
   const [structureId, setStructureId] = useState<string | null>(null);
   const [pocketCenter, setPocketCenter] = useState<[number, number, number] | null>(null);
+  const [quickPdb, setQuickPdb] = useState("");
+  const [viewPdb, setViewPdb] = useState<string | null>(null);
 
   const { data: targets } = useQuery({
     queryKey: ["targets", pid],
@@ -70,6 +81,8 @@ export default function TargetStudio() {
     pid && effectiveTargetId && structureId
       ? api.coordinatesUrl(pid, effectiveTargetId, structureId)
       : undefined;
+  // Selecting a backend structure clears any standalone PDB view.
+  const effectivePdbId = structureUrl ? undefined : viewPdb ?? undefined;
 
   return (
     <div className="grid grid-cols-12 gap-4">
@@ -91,11 +104,46 @@ export default function TargetStudio() {
               {resolveMut.isPending ? "Resolving…" : "Resolve"}
             </button>
           </div>
+          <div className="mt-2 flex flex-wrap gap-1">
+            {EXAMPLE_TARGETS.map((e) => (
+              <button
+                key={e.q}
+                onClick={() => {
+                  setQuery(e.q);
+                  resolveMut.mutate(e.q);
+                }}
+                className="rounded border border-forge-border px-2 py-0.5 text-[11px] text-gray-400 hover:border-forge-accent hover:text-gray-200"
+              >
+                {e.label}
+              </button>
+            ))}
+          </div>
           {resolveMut.isError && (
             <p className="mt-2 text-xs text-forge-bad">
               {(resolveMut.error as Error).message}
             </p>
           )}
+
+          <div className="mt-3 border-t border-forge-border pt-3">
+            <div className="mb-1 text-[11px] text-gray-500">
+              Quick view — load any PDB id in 3D (no backend needed)
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={quickPdb}
+                onChange={(e) => setQuickPdb(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && quickPdb && setViewPdb(quickPdb.toLowerCase())}
+                placeholder="e.g. 1IEP"
+                className="flex-1 rounded border border-forge-border bg-forge-bg px-3 py-1.5 text-sm outline-none focus:border-forge-accent"
+              />
+              <button
+                onClick={() => quickPdb && setViewPdb(quickPdb.toLowerCase())}
+                className="rounded border border-forge-border px-3 py-1.5 text-sm hover:border-forge-accent"
+              >
+                View
+              </button>
+            </div>
+          </div>
           {target && (
             <div className="mt-3 space-y-1 text-xs">
               <div className="text-sm font-medium text-gray-100">
@@ -200,6 +248,7 @@ export default function TargetStudio() {
           <div className="h-[76vh]">
             <MolstarViewport
               structureUrl={structureUrl}
+              pdbId={effectivePdbId}
               pocket={pocketCenter ? { center: pocketCenter } : null}
             />
           </div>
