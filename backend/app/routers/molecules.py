@@ -11,7 +11,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Molecule, Project
+from fastapi import Query
+
+from app.db.models import Molecule, Pocket, Project, Structure
 from app.db.session import get_db
 from app.schemas.resources import (
     MoleculeBatchCreate,
@@ -21,6 +23,7 @@ from app.schemas.resources import (
 )
 from app.services import chem_lite
 from app.services.artifact_store import artifact_store
+from app.services.scoring import DockingService, MoleculeScoringService
 
 router = APIRouter(prefix="/projects/{project_id}/molecules", tags=["molecules"])
 
@@ -124,6 +127,73 @@ def get_molecule_scores(project_id: str, molecule_id: str, db: Session = Depends
     if mol is None or mol.project_id != project_id:
         raise HTTPException(status_code=404, detail="Molecule not found")
     return mol.scores
+
+
+@router.post("/{molecule_id}/analyze")
+def analyze_molecule(
+    project_id: str,
+    molecule_id: str,
+    run_rdkit: bool = Query(True),
+    run_admet: bool = Query(True),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Score a molecule with RDKit + ADMET-AI (runs in chem env)."""
+    mol = db.get(Molecule, molecule_id)
+    if mol is None or mol.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Molecule not found")
+    try:
+        return MoleculeScoringService(db).score(mol, run_rdkit=run_rdkit, run_admet=run_admet)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=f"Analysis failed: {exc}") from exc
+
+
+@router.post("/{molecule_id}/dock")
+def dock_molecule(
+    project_id: str,
+    molecule_id: str,
+    structure_id: str = Query(...),
+    pocket_id: str = Query(...),
+    exhaustiveness: int = Query(8, ge=1, le=32),
+    run_prolif: bool = Query(True),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Dock a molecule into a pocket (Meeko+Vina) + ProLIF (runs in dock env)."""
+    mol = db.get(Molecule, molecule_id)
+    if mol is None or mol.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Molecule not found")
+    structure = db.get(Structure, structure_id)
+    pocket = db.get(Pocket, pocket_id)
+    if structure is None or pocket is None or pocket.structure_id != structure_id:
+        raise HTTPException(status_code=404, detail="Structure/pocket not found")
+    try:
+        return DockingService(db).dock(
+            mol, structure, pocket, exhaustiveness=exhaustiveness, run_prolif=run_prolif
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=f"Docking failed: {exc}") from exc
+
+
+@router.get("/{molecule_id}/pose")
+def get_pose(
+    project_id: str, molecule_id: str, pocket_id: str = Query(...),
+    db: Session = Depends(get_db),
+):
+    """Serve the docked pose SDF for a molecule in a pocket (for Mol*)."""
+    from app.db.models import MoleculeScore
+
+    mol = db.get(Molecule, molecule_id)
+    if mol is None or mol.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Molecule not found")
+    score = (
+        db.query(MoleculeScore)
+        .filter_by(molecule_id=molecule_id, tool="vina", pocket_id=pocket_id)
+        .first()
+    )
+    if not score or not score.pose_artifact_key or not artifact_store.exists(score.pose_artifact_key):
+        raise HTTPException(status_code=404, detail="No pose available")
+    from fastapi.responses import Response
+
+    return Response(artifact_store.read_text(score.pose_artifact_key), media_type="chemical/x-mdl-sdfile")
 
 
 @router.get("/{molecule_id}/svg")
