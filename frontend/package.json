@@ -19,7 +19,10 @@
     "react-dom": "18.3.1",
     "react-router-dom": "6.27.0",
     "tailwind-merge": "2.5.4",
-    "reactflow": "11.11.4"
+    "reactflow": "11.11.4",
+    "ketcher-core": "2.12.0",
+    "ketcher-react": "2.12.0",
+    "ketcher-standalone": "2.12.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OpenForge-CADD</title>
+    <!-- Node-global shims required by Ketcher's browser bundle. -->
+    <script>
+      window.global = window;
+      window.process = window.process || { env: { NODE_ENV: "production" }, browser: true, version: "", versions: {}, nextTick: function (f) { setTimeout(f, 0); } };
+    </script>
   </head>
   <body>
     <div id="root"></div>

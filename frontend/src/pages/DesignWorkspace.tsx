@@ -1,10 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 
 import { api } from "../api/client";
 import { useDefaultProject } from "../api/useDefaultProject";
-import KetcherEditor from "../components/KetcherEditor";
 import { Panel } from "../components/Panel";
+
+// Ketcher + its Indigo WASM is large (~17 MB), so load it only when this tab
+// opens, keeping the initial app bundle small.
+const KetcherEditor = lazy(() => import("../components/KetcherEditor"));
 
 // Tab 2 — Design Workspace: sketch/edit a molecule, "Evaluate Analog" runs
 // RDKit + ADMET-AI, results shown as traffic-light cards.
@@ -100,7 +103,15 @@ export default function DesignWorkspace() {
             ))}
           </div>
           <div className="h-[64vh]">
-            <KetcherEditor smiles={smiles} previewSvg={previewSvg} onChange={setSmiles} />
+            <Suspense
+              fallback={
+                <div className="flex h-full items-center justify-center text-sm text-gray-500">
+                  Loading sketcher…
+                </div>
+              }
+            >
+              <KetcherEditor smiles={smiles} previewSvg={previewSvg} onChange={setSmiles} />
+            </Suspense>
           </div>
         </Panel>
       </div>

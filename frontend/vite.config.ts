@@ -3,6 +3,8 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  // Ketcher expects a few Node globals in the browser bundle.
+  define: { global: "globalThis" },
   server: {
     port: 5173,
     proxy: {
