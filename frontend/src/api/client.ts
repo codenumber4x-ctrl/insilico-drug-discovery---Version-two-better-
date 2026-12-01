@@ -50,6 +50,35 @@ export interface ToolSpec {
   description: string;
 }
 
+export interface Structure {
+  id: string;
+  target_id: string;
+  source: "rcsb" | "alphafold" | "uploaded";
+  identifier: string;
+  title?: string | null;
+  resolution?: number | null;
+  method?: string | null;
+  has_ligand: boolean;
+  plddt_mean?: number | null;
+  prepared_artifact_key?: string | null;
+}
+
+export interface Pocket {
+  id: string;
+  structure_id: string;
+  rank: number;
+  name?: string | null;
+  score?: number | null;
+  probability?: number | null;
+  center_x?: number | null;
+  center_y?: number | null;
+  center_z?: number | null;
+  size_x?: number | null;
+  size_y?: number | null;
+  size_z?: number | null;
+  residues: unknown[];
+}
+
 export interface Job {
   id: string;
   tool: string;
@@ -99,11 +128,29 @@ export const api = {
   createTarget: (
     pid: string,
     body: { gene_symbol?: string; uniprot_id?: string; pdb_id?: string },
+    resolve = true,
   ) =>
-    req<Target>(`/projects/${pid}/targets`, {
+    req<Target>(`/projects/${pid}/targets?resolve=${resolve}`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  getTarget: (pid: string, tid: string) => req<Target>(`/projects/${pid}/targets/${tid}`),
+  listStructures: (pid: string, tid: string) =>
+    req<Structure[]>(`/projects/${pid}/targets/${tid}/structures`),
+  listPockets: (pid: string, tid: string, sid: string) =>
+    req<Pocket[]>(`/projects/${pid}/targets/${tid}/structures/${sid}/pockets`),
+  prepareStructure: (pid: string, tid: string, sid: string) =>
+    req<{ prepared_artifact_key: string; n_pockets?: number }>(
+      `/projects/${pid}/targets/${tid}/structures/${sid}/prepare`,
+      { method: "POST" },
+    ),
+  coordinatesUrl: (pid: string, tid: string, sid: string) =>
+    `${BASE}/projects/${pid}/targets/${tid}/structures/${sid}/coordinates`,
+  ingestBioactivities: (pid: string, tid: string) =>
+    req<{ molecules: number; assays: number }>(
+      `/projects/${pid}/targets/${tid}/bioactivities`,
+      { method: "POST" },
+    ),
 
   // molecules
   listMolecules: (pid: string) => req<Molecule[]>(`/projects/${pid}/molecules`),

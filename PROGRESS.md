@@ -9,12 +9,11 @@
 
 ## Current Milestone
 
-**Milestone 1 — Repo, Linux Envs & Core Infra** (in progress)
+**Milestones 1 & 2 COMPLETE.** Next: **Milestone 3 — Cheminformatics, Docking & Triage UI.**
 
 ### Active sub-task
-Scaffolding backend FastAPI skeleton + SQLAlchemy models + ArtifactStore and
-React/Vite shell. Micromamba env YAMLs authored but **not yet solved** (heavy
-scientific solves deferred — see NEXT STEP TO RESUME).
+Starting M3: solve `openforge-chem` env (RDKit/ADMET-AI/Chemprop), build
+Vina+Meeko+ProLIF docking adapter (benchmark-critical), then Tabs 2 & 3.
 
 ---
 
@@ -66,9 +65,16 @@ scientific solves deferred — see NEXT STEP TO RESUME).
 - [x] targets router wired to resolver (`resolve=true` default) + lazy `/coordinates` endpoint for Mol*
 - [x] Fixed SQLAlchemy JSON in-place mutation footgun (MutableDict/List on all JSON cols)
 - [x] connector parse tests (offline, mocked) + live resolution integration test (network-gated)
-- [ ] `openforge-dock` env solve + `workers/dock_adapter.py` (PDBFixer + P2Rank)
-- [ ] Bioactivity ingestion service (ChEMBL+BindingDB -> Molecules+AssayRecords, dedup by InChIKey)
-- [ ] Tab 1 TargetStudio wired to API + Mol* (`molstar` dep)
+- [x] `openforge-dock` env solved + `workers/dock_adapter.py` (PDBFixer + P2Rank), verified on 1IEP
+- [x] Cross-env invocation: `workers/common/runner.py` + `services/tool_invoker.py`
+- [x] `services/structure_prep.py` + `POST /structures/{id}/prepare` (API->dock env->22 pockets, 13.7s)
+- [x] Bioactivity ingestion (ChEMBL+BindingDB) verified (40 assays -> 27 deduped mols)
+- [x] Tab 1 TargetStudio fully wired to API + Mol* viewport (CDN-loaded, pinned 4.9.0)
+- [x] Live uvicorn boot verified (`make api`): health/projects/molecules/tools OK
+
+**Milestone 2 COMPLETE.** (Note: Docker daemon not available in this sandbox,
+so `make infra-up` Postgres path is untested here; ORM is portable and verified
+on SQLite. On a real laptop with Docker, `make infra-up && make migrate` works.)
 
 ### Milestone 3 — Cheminformatics, Docking & Triage UI
 - [ ] openforge-chem: RDKit, ADMET-AI, Chemprop v2
@@ -112,26 +118,37 @@ cd frontend && npm install && npm run build
 
 ## NEXT STEP TO RESUME
 
-1. Read this file, then `git status` + `git log -n 5`.
-2. **Milestone 1 core is DONE & committed** (scaffold, backend API, frontend
-   shell, migrations, seed, tests). `openforge-api` env is solved under
-   `./.micromamba/envs/openforge-api`.
-3. **Begin Milestone 2 — Connectors & Target Studio.** Start with the simplest
-   REST connector and build out:
-   - `backend/app/connectors/uniprot.py` (REST, simplest) → then `rcsb_pdb.py`,
-     `alphafold_db.py`, `opentargets.py` (GraphQL), `chembl.py`, `bindingdb.py`,
-     `pubchem.py`. Each returns provenance-tagged Pydantic models; cache to DB.
-   - Wire a `TargetResolveService` behind `POST /projects/{id}/targets` (replace
-     the M1 stub that just stores identifiers).
-   - `openforge-dock` env: solve it, then `workers/dock_adapter.py` PDBFixer +
-     P2Rank adapters (needs `make download-p2rank`).
-   - Frontend Tab 1 TargetStudio: add `molstar` dep, render structure + pockets.
-4. **Heavy env solves still pending** (do when their milestone needs them):
+1. Read this file, then `git status` + `git log -n 5`. Set env for every session:
    ```bash
-   export PATH="$HOME/.local/bin:$PATH"; export MAMBA_ROOT_PREFIX="$PWD/.micromamba"
-   make setup-env-dock     # M2 (pdbfixer, openmm, vina, meeko, prolif, openjdk17)
-   make setup-env-chem     # M3 (rdkit, chemprop, admet-ai) — watch for pin clash
+   export PATH="$HOME/.local/bin:$PATH"
+   export MAMBA_ROOT_PREFIX="$PWD/.micromamba"
+   ```
+2. **Milestones 1 & 2 are DONE & committed.** Solved envs: `openforge-api`,
+   `openforge-dock` (under `./.micromamba/envs/`). P2Rank under `./third_party/`.
+3. **Begin Milestone 3 — Cheminformatics, Docking & Triage UI:**
+   a. Solve `openforge-chem`:
+      ```bash
+      make setup-env-chem   # rdkit + chemprop v2 + admet-ai
+      ```
+      If admet-ai vs chemprop pin-clash: split admet-ai into its own env
+      (`openforge-admet.yml`). NEVER `--no-deps`/force pins.
+   b. Extend `workers/dock_adapter.py` with **VinaAdapter** (Meeko receptor+ligand
+      prep -> Vina 1.2 dock -> Meeko SDF pose reconstruction) and **ProLIFAdapter**
+      (residue interaction fingerprints). These are already registered in
+      `services/tool_invoker.ADAPTER_SPECS`. Benchmark-critical: Imatinib redock
+      into 1IEP pocket1 (center ~14.6,55.7,14.6) must give RMSD < 2.0 Å.
+   c. Build `workers/chem_adapter.py`: RDKitAdapter (PAINS/Brenk/ETKDG conformers),
+      AdmetAIAdapter, ChempropAdapter (also registered in ADAPTER_SPECS).
+   d. Frontend Tab 2 (DesignWorkspace: Ketcher + Mol* + ADMET/ProLIF inspector)
+      and Tab 3 (HitTriage: wire SarTable to real scores + Plotly + SDF/CSV).
+4. Remaining heavy env solves:
+   ```bash
    make setup-env-synth    # M4 (aizynthfinder, already split out)
    ```
-   If `openforge-chem` (admet-ai + chemprop) reports ANY pin clash, split
-   admet-ai into its own env. **Never** use `--no-deps` or force broken pins.
+
+### Known caveats
+- Docker daemon unavailable in the build sandbox → `make infra-up` (Postgres)
+  untested here; ORM verified on SQLite. Works on a real laptop with Docker.
+- `pdbfixer` needs `setuptools<81` (pkg_resources) — pinned in dock yml.
+- Worker envs need `pydantic` for the ToolResult contract (pinned in dock yml;
+  add to chem/synth ymls when solving them).
