@@ -91,6 +91,24 @@ export interface Job {
   run_id?: string | null;
 }
 
+export interface TriageRow {
+  id: string;
+  name?: string | null;
+  smiles: string;
+  inchikey?: string | null;
+  origin: string;
+  mw?: number | null;
+  clogp?: number | null;
+  qed?: number | null;
+  sa_score?: number | null;
+  affinity_kcal_mol?: number | null;
+  admet: Record<string, number | null>;
+  prolif_residues: string[];
+  synth_solved?: boolean | null;
+  mpo?: number | null;
+  desirabilities: Record<string, number>;
+}
+
 export interface PipelineRun {
   id: string;
   project_id: string;
@@ -169,8 +187,31 @@ export const api = {
   moleculeSvgUrl: (pid: string, mid: string) =>
     `${BASE}/projects/${pid}/molecules/${mid}/svg`,
 
+  // triage
+  triage: (pid: string) => req<TriageRow[]>(`/projects/${pid}/triage`),
+  analyzeMolecule: (pid: string, mid: string) =>
+    req<Record<string, unknown>>(`/projects/${pid}/molecules/${mid}/analyze`, {
+      method: "POST",
+    }),
+  dockMolecule: (pid: string, mid: string, structureId: string, pocketId: string) =>
+    req<{ best_affinity: number; prolif?: { residues: string[]; by_type: Record<string, number> } }>(
+      `/projects/${pid}/molecules/${mid}/dock?structure_id=${structureId}&pocket_id=${pocketId}`,
+      { method: "POST" },
+    ),
+
   // tools / jobs / pipelines
   listTools: () => req<ToolSpec[]>("/tools"),
+  startRun: (pid: string, rid: string) =>
+    req<PipelineRun>(`/projects/${pid}/pipelines/${rid}/start`, { method: "POST" }),
+  gateDecision: (
+    pid: string,
+    rid: string,
+    body: { node_id: string; approved_molecule_ids: string[]; rejected_molecule_ids?: string[] },
+  ) =>
+    req<PipelineRun>(`/projects/${pid}/pipelines/${rid}/gate`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   listJobs: (params?: { run_id?: string; project_id?: string }) => {
     const q = new URLSearchParams(params as Record<string, string>).toString();
     return req<Job[]>(`/jobs${q ? `?${q}` : ""}`);

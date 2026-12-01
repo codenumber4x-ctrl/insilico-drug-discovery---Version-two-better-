@@ -8,44 +8,55 @@ import {
 } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 
-import type { Molecule } from "../api/client";
+import type { TriageRow } from "../api/client";
 
-export interface SarRow extends Molecule {
-  mpo?: number; // 0..1 desirability
-  gate?: "pending" | "approved" | "rejected";
+export interface SarTableRow extends TriageRow {
   svgUrl?: string;
+  selected?: boolean;
 }
 
-function MpoBar({ value }: { value?: number }) {
+function num(v: number | null | undefined, digits = 2) {
+  return v == null ? "—" : v.toFixed(digits);
+}
+
+function Bar({ value, color }: { value?: number | null; color: string }) {
   if (value == null) return <span className="text-gray-600">—</span>;
-  const pct = Math.round(value * 100);
-  const color = value > 0.66 ? "#22c55e" : value > 0.33 ? "#f59e0b" : "#ef4444";
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
   return (
     <div className="flex items-center gap-2">
-      <div className="h-2 w-20 overflow-hidden rounded bg-forge-border">
+      <div className="h-2 w-16 overflow-hidden rounded bg-forge-border">
         <div style={{ width: `${pct}%`, background: color }} className="h-full" />
       </div>
-      <span className="w-8 text-xs text-gray-400">{pct}</span>
+      <span className="w-7 text-[11px] text-gray-400">{value.toFixed(2)}</span>
     </div>
   );
 }
 
-function GateBadge({ gate }: { gate?: SarRow["gate"] }) {
-  const map = {
-    approved: "bg-forge-good/20 text-forge-good",
-    rejected: "bg-forge-bad/20 text-forge-bad",
-    pending: "bg-forge-warn/20 text-forge-warn",
-  } as const;
-  const g = gate ?? "pending";
+// ADMET traffic light: green (safe/low), amber, red (liability/high).
+function Light({ v, flip = false }: { v?: number | null; flip?: boolean }) {
+  if (v == null) return <span className="text-gray-600">—</span>;
+  const risk = flip ? 1 - v : v; // flip: higher is better
+  const c = risk < 0.33 ? "#22c55e" : risk < 0.66 ? "#f59e0b" : "#ef4444";
   return (
-    <span className={`rounded px-2 py-0.5 text-[10px] uppercase ${map[g]}`}>{g}</span>
+    <span className="inline-flex items-center gap-1">
+      <span className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />
+      <span className="text-[11px] text-gray-400">{v.toFixed(2)}</span>
+    </span>
   );
 }
 
-const col = createColumnHelper<SarRow>();
+const col = createColumnHelper<SarTableRow>();
 
-export default function SarTable({ rows }: { rows: SarRow[] }) {
-  const [sorting, setSorting] = useState<SortingState>([]);
+export default function SarTable({
+  rows,
+  onSelect,
+  selectedId,
+}: {
+  rows: SarTableRow[];
+  onSelect?: (r: SarTableRow) => void;
+  selectedId?: string | null;
+}) {
+  const [sorting, setSorting] = useState<SortingState>([{ id: "mpo", desc: true }]);
 
   const columns = useMemo(
     () => [
@@ -54,46 +65,65 @@ export default function SarTable({ rows }: { rows: SarRow[] }) {
         enableSorting: false,
         cell: (c) =>
           c.getValue() ? (
-            <img
-              src={c.getValue() as string}
-              alt="2D"
-              className="h-14 w-24 rounded bg-white object-contain"
-            />
+            <img src={c.getValue() as string} alt="2D" className="h-12 w-20 rounded bg-white object-contain" />
           ) : (
             <span className="text-gray-600">—</span>
           ),
       }),
       col.accessor("name", {
         header: "Name",
-        cell: (c) => c.getValue() ?? c.row.original.inchikey?.slice(0, 10) ?? "—",
-      }),
-      col.accessor((r) => (r.descriptors?.mw as number) ?? null, {
-        id: "mw",
-        header: "MW",
-        cell: (c) => (c.getValue() == null ? "—" : (c.getValue() as number).toFixed(0)),
-      }),
-      col.accessor((r) => (r.descriptors?.clogp as number) ?? null, {
-        id: "clogp",
-        header: "cLogP",
-        cell: (c) => (c.getValue() == null ? "—" : (c.getValue() as number).toFixed(1)),
-      }),
-      col.accessor((r) => (r.descriptors?.qed as number) ?? null, {
-        id: "qed",
-        header: "QED",
-        cell: (c) => (c.getValue() == null ? "—" : (c.getValue() as number).toFixed(2)),
-      }),
-      col.accessor("mpo", { header: "MPO", cell: (c) => <MpoBar value={c.getValue()} /> }),
-      col.accessor("origin", {
-        header: "Origin",
         cell: (c) => (
-          <span className="rounded bg-forge-border px-2 py-0.5 text-[10px] text-gray-300">
-            {c.getValue()}
+          <span className="text-gray-200">
+            {c.getValue() ?? c.row.original.inchikey?.slice(0, 12) ?? "—"}
           </span>
         ),
       }),
-      col.accessor("gate", {
-        header: "Gate",
-        cell: (c) => <GateBadge gate={c.getValue()} />,
+      col.accessor("mpo", {
+        header: "MPO",
+        cell: (c) => <Bar value={c.getValue()} color="#38bdf8" />,
+      }),
+      col.accessor("affinity_kcal_mol", {
+        header: "Vina",
+        cell: (c) => (
+          <span className={c.getValue() != null && (c.getValue() as number) < -9 ? "text-forge-good" : "text-gray-300"}>
+            {num(c.getValue(), 1)}
+          </span>
+        ),
+      }),
+      col.accessor("qed", { header: "QED", cell: (c) => num(c.getValue()) }),
+      col.accessor("sa_score", { header: "SA", cell: (c) => num(c.getValue(), 1) }),
+      col.accessor("mw", { header: "MW", cell: (c) => num(c.getValue(), 0) }),
+      col.accessor((r) => r.admet?.hERG, {
+        id: "herg",
+        header: "hERG",
+        cell: (c) => <Light v={c.getValue() as number} />,
+      }),
+      col.accessor((r) => r.admet?.AMES, {
+        id: "ames",
+        header: "AMES",
+        cell: (c) => <Light v={c.getValue() as number} />,
+      }),
+      col.accessor((r) => r.admet?.BBB_Martins, {
+        id: "bbb",
+        header: "BBB",
+        cell: (c) => <Light v={c.getValue() as number} flip />,
+      }),
+      col.accessor("synth_solved", {
+        header: "Synth",
+        cell: (c) =>
+          c.getValue() == null ? (
+            <span className="text-gray-600">—</span>
+          ) : c.getValue() ? (
+            <span className="text-forge-good">✓</span>
+          ) : (
+            <span className="text-forge-warn">✗</span>
+          ),
+      }),
+      col.accessor("origin", {
+        header: "Origin",
+        cell: (c) => (
+          <span className="rounded bg-forge-border px-2 py-0.5 text-[10px] text-gray-300">{c.getValue()}</span>
+        ),
       }),
     ],
     [],
@@ -111,14 +141,14 @@ export default function SarTable({ rows }: { rows: SarRow[] }) {
   return (
     <div className="overflow-auto rounded-md border border-forge-border">
       <table className="w-full border-collapse text-sm">
-        <thead className="sticky top-0 bg-forge-panel">
+        <thead className="sticky top-0 z-10 bg-forge-panel">
           {table.getHeaderGroups().map((hg) => (
             <tr key={hg.id}>
               {hg.headers.map((h) => (
                 <th
                   key={h.id}
                   onClick={h.column.getToggleSortingHandler()}
-                  className="cursor-pointer border-b border-forge-border px-3 py-2 text-left font-medium text-gray-400"
+                  className="cursor-pointer whitespace-nowrap border-b border-forge-border px-3 py-2 text-left font-medium text-gray-400"
                 >
                   {flexRender(h.column.columnDef.header, h.getContext())}
                   {{ asc: " ▲", desc: " ▼" }[h.column.getIsSorted() as string] ?? ""}
@@ -129,9 +159,15 @@ export default function SarTable({ rows }: { rows: SarRow[] }) {
         </thead>
         <tbody>
           {table.getRowModel().rows.map((r) => (
-            <tr key={r.id} className="hover:bg-forge-bg/40">
+            <tr
+              key={r.id}
+              onClick={() => onSelect?.(r.original)}
+              className={`cursor-pointer ${
+                selectedId === r.original.id ? "bg-forge-accent/10" : "hover:bg-forge-bg/40"
+              }`}
+            >
               {r.getVisibleCells().map((cell) => (
-                <td key={cell.id} className="border-b border-forge-border/50 px-3 py-2">
+                <td key={cell.id} className="whitespace-nowrap border-b border-forge-border/50 px-3 py-2">
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </td>
               ))}
@@ -140,7 +176,7 @@ export default function SarTable({ rows }: { rows: SarRow[] }) {
           {rows.length === 0 && (
             <tr>
               <td colSpan={columns.length} className="px-3 py-8 text-center text-gray-500">
-                No molecules yet. Add some in the Design Workspace or import a library.
+                No molecules yet. Ingest bioactivities or add molecules, then Analyze/Dock.
               </td>
             </tr>
           )}
